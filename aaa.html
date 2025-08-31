@@ -1,0 +1,191 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <title>政策レビューUIデモ｜私立高等学校等経常費助成費等</title>
+  <style>
+    body { font-family: "Noto Sans JP", sans-serif; background:#f7f7fb; line-height:1.6; margin:0; padding:20px; }
+    h1 { color:#1a2033; margin-top:0; }
+    .card{background:#fff; border:1px solid #ddd; border-radius:12px; padding:16px; margin-bottom:16px;}
+    .summary { background:#fcfcff; border:1px solid #ddd; padding:12px; border-radius:8px; }
+    .grid { display:grid; grid-template-columns:1fr 2fr; gap:16px; }
+    @media (max-width: 800px){ .grid{ grid-template-columns:1fr; } }
+    .persona { display:flex; gap:12px; align-items:center; }
+    .avatar { width:70px; height:70px; border-radius:50%; background:#e0f2fe; display:grid; place-items:center; }
+    .avatar svg { width:44px; height:44px; opacity:.8; }
+    .persona-meta b{display:block;}
+    .quote{ border-left:4px solid #3b82f6; background:#f0f7ff; padding:12px; border-radius:8px;}
+    .actions { display:flex; gap:10px; flex-wrap:wrap; }
+    .btn{ margin:0; padding:8px 14px; border-radius:10px; border:1px solid #ddd; cursor:pointer; background:#fff; font-weight:700; display:inline-flex; align-items:center; gap:8px; }
+    .btn[aria-pressed="true"]{ outline:2px solid #3b82f6; background:#f0f7ff; }
+    .count{ color:#667085; font-weight:800; }
+    .comment-box textarea{width:100%; min-height:100px; border-radius:8px; border:1px solid #ddd; padding:10px; font-family:inherit; }
+    .comment-box small{display:block; margin-top:6px; color:#666; font-size:12px;}
+    .comment-list { margin-top:12px; }
+    .comment-item { background:#fff; border:1px solid #ccc; border-radius:8px; padding:10px; margin-bottom:8px; }
+    .comment-meta { font-size:12px; color:#666; margin-bottom:4px; }
+  </style>
+</head>
+<body>
+  <h1>私立高等学校等経常費助成費等</h1>
+
+  <div class="card" aria-labelledby="summary-title">
+    <h2 id="summary-title" style="margin:0 0 10px;">事業概要（要約）</h2>
+    <p class="summary">
+      東日本大震災で被害を受けた私立学校の建物などを直すために、国が計画を確認してお金を渡し、学校が早く元通りに戻って勉強がスムーズにできるように支えています。
+    </p>
+  </div>
+
+  <div class="card">
+    <div class="grid">
+      <div class="persona">
+        <div class="avatar" aria-hidden="true">
+          <!-- シルエット -->
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.761 0 5-2.91 5-6.5S16.09 0 12 0 7 2.91 7 5.5 9.239 12 12 12zm0 2c-4.418 0-8 3.134-8 7v1h16v-1c0-3.866-3.582-7-8-7z"/></svg>
+        </div>
+        <div class="persona-meta">
+          <b>ペルソナ</b>
+          14歳・女子中学生（私立）<br/>
+          ニーズ：安全な校舎・早期の学習環境回復
+        </div>
+      </div>
+      <div class="quote" aria-label="同一人物（ペルソナ）のコメント">
+        「震災後、校舎が使えなくなり授業が不安定になりましたが、この助成のおかげで修繕が早く進み、安心して勉強できるようになりました。」<br/>
+        <span style="color:#555; font-size:13px;">— 同上（私立女子中学生の声・創作）</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" aria-labelledby="fb-title">
+    <h2 id="fb-title" style="margin:0 0 10px;">フィードバック</h2>
+    <div class="actions" role="group" aria-label="意見ボタン">
+      <button class="btn" data-key="good" aria-pressed="false">
+        <span>👍 いいね</span><span class="count" data-count="good">0</span>
+      </button>
+      <button class="btn" data-key="meh" aria-pressed="false">
+        <span>❓ 分からない</span><span class="count" data-count="meh">0</span>
+      </button>
+      <button class="btn" data-key="bad" aria-pressed="false">
+        <span>⚠️ 意義あり</span><span class="count" data-count="bad">0</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="card" aria-labelledby="cm-title">
+    <h2 id="cm-title" style="margin:0 0 10px;">コメント</h2>
+    <div class="comment-box">
+      <textarea id="commentInput" placeholder="ご意見・ご感想をお書きください"></textarea>
+      <small>※コメントは誹謗中傷や感情的な表現を避け、より論理的・丁寧な言葉に直されて出力されます</small>
+      <div style="margin-top:8px;">
+        <button id="submitComment" class="btn">投稿する</button>
+      </div>
+    </div>
+    <div class="comment-list" id="commentList" aria-live="polite"></div>
+  </div>
+
+  <script>
+    // ------- 状態（localStorage） -------
+    const STORAGE_KEY = "policy-ui-state-v2";
+    const defaultState = { good:0, meh:0, bad:0, toggled:null, comments:[] };
+
+    function loadState(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return {...defaultState};
+        const obj = JSON.parse(raw);
+        return {...defaultState, ...obj};
+      }catch(e){ return {...defaultState}; }
+    }
+    function saveState(s){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+    }
+    const state = loadState();
+
+    // ------- フィードバック・ボタン -------
+    const buttons = document.querySelectorAll('.btn[data-key]');
+    const counts = {
+      good: document.querySelector('[data-count="good"]'),
+      meh:  document.querySelector('[data-count="meh"]'),
+      bad:  document.querySelector('[data-count="bad"]')
+    };
+    function renderFeedback(){
+      counts.good.textContent = state.good;
+      counts.meh.textContent  = state.meh;
+      counts.bad.textContent  = state.bad;
+      buttons.forEach(b=>{
+        const key = b.dataset.key;
+        b.setAttribute("aria-pressed", state.toggled === key ? "true" : "false");
+      });
+    }
+    buttons.forEach(b=>{
+      b.addEventListener('click', ()=>{
+        const key = b.dataset.key;
+        if(state.toggled === key){
+          // トグル解除
+          state[key] = Math.max(0, state[key] - 1);
+          state.toggled = null;
+        }else{
+          // 他が押されていたら減算
+          if(state.toggled){ state[state.toggled] = Math.max(0, state[state.toggled]-1); }
+          state[key] = (state[key] || 0) + 1;
+          state.toggled = key;
+        }
+        saveState(state);
+        renderFeedback();
+      });
+    });
+
+    // ------- コメント整形＆表示 -------
+    const input = document.getElementById("commentInput");
+    const submit = document.getElementById("submitComment");
+    const list   = document.getElementById("commentList");
+
+    // 簡易フィルタ：強い言葉の緩和（最低限の例）
+    const softenMap = [
+      [/バカ|馬鹿|アホ/g, "不適切な表現"],
+      [/クソ|最悪/g, "不適切な表現"],
+      [/無駄(金|だ)/g, "費用対効果に課題がある"],
+      [/ふざけ(る|んな)/g, "納得しがたい"],
+    ];
+    function logicalPolish(text){
+      let t = text.trim();
+      if(!t) return "";
+      softenMap.forEach(([re, rep])=>{ t = t.replace(re, rep); });
+      // 先頭大文字化（英字のみ）
+      t = t.replace(/^([a-z])/, (m)=>m.toUpperCase());
+      // 文末に句点が無ければ追加
+      if(!/[。.!?]$/.test(t)) t += "。";
+      // 感嘆連続の収束
+      t = t.replace(/[!！]{2,}/g, "！");
+      return t;
+    }
+    function renderComments(){
+      list.innerHTML = "";
+      state.comments.forEach(c=>{
+        const div = document.createElement("div");
+        div.className = "comment-item";
+        const meta = document.createElement("div");
+        meta.className = "comment-meta";
+        meta.textContent = new Date(c.t).toLocaleString("ja-JP");
+        const body = document.createElement("div");
+        body.textContent = c.text;
+        div.appendChild(meta); div.appendChild(body);
+        list.appendChild(div);
+      });
+    }
+    submit.addEventListener("click", ()=>{
+      const cleaned = logicalPolish(input.value);
+      if(!cleaned) return;
+      state.comments.push({ t: Date.now(), text: cleaned });
+      saveState(state);
+      renderComments();
+      input.value = "";
+    });
+
+    // 初期表示
+    renderFeedback();
+    renderComments();
+  </script>
+</body>
+</html>
